@@ -1,0 +1,12 @@
+{
+  "name": "digital-khatabook",
+  "version": "1.0.0",
+  "description": "Smart Digital Bahi Khata with Passcode Protection, WhatsApp Sharing, UPI QR & PWA",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["khatabook", "ledger", "bahi-khata", "fintech", "pwa", "passcode"],
+  "author": "",
+  "license": "MIT"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Digital KhataBook",
+  "short_name": "KhataBook",
+  "description": "Digital Bahi Khata with Passcode Protection and WhatsApp Sharing",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d9488",
+  "theme_color": "#0d9488",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192' fill='%230d9488'><rect width='192' height='192' rx='36' fill='%230d9488'/><path d='M48 60H36v84c0 6.6 5.4 12 12 12h84v-12H48V60zm96-24H72c-6.6 0-12 5.4-12 12v72c0 6.6 5.4 12 12 12h72c6.6 0 12-5.4 12-12V48c0-6.6-5.4-12-12-12zm-6 54H78V78h60v12zm-24 24H78v-12h36v12zm24-48H78V54h60v12z' fill='white'/></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='%230d9488'><rect width='512' height='512' rx='96' fill='%230d9488'/><path d='M128 160H96v224c0 17.6 14.4 32 32 32h224v-32H128V160zm256-64H192c-17.6 0-32 14.4-32 32v192c0 17.6 14.4 32 32 32h192c17.6 0 32-14.4 32-32V128c0-17.6-14.4-32-32-32zm-16 144H208v-32h160v32zm-64 64H208v-32h96v32zm64-128H208v-32h160v32z' fill='white'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

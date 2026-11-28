@@ -1,0 +1,143 @@
+/* Custom animations and Khatabook specific enhancements */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Hide scrollbars for clean mobile appearance */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth modal transitions */
+.modal-backdrop {
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-in {
+  animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* PIN Keypad Buttons */
+.keypad-btn {
+  height: 52px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.1s ease;
+  user-select: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.keypad-btn:active {
+  background-color: #e2e8f0;
+  transform: scale(0.95);
+}
+
+/* PIN dots active state */
+.pin-dot {
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pin-dot.filled {
+  background-color: #0d9488;
+  border-color: #0d9488;
+  transform: scale(1.15);
+  box-shadow: 0 0 10px rgba(13, 148, 136, 0.4);
+}
+
+/* Shake animation on invalid PIN */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+.shake {
+  animation: shake 0.35s ease-in-out;
+}
+
+/* Navigation items active state */
+.nav-item.active {
+  background-color: #14b8a6;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.25);
+}
+
+.nav-item:not(.active):hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+
+/* Mobile bottom nav active */
+.mob-nav-item.active {
+  color: #0d9488;
+}
+
+.mob-nav-item.active i {
+  stroke-width: 2.5;
+  transform: scale(1.1);
+  transition: transform 0.2s ease;
+}
+
+/* Filter chip active */
+.filter-chip.active {
+  background-color: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Printable Bill / Statement Format */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-section, #printable-section * {
+    visibility: visible;
+  }
+  #printable-section {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
