@@ -23,6 +23,13 @@ Ek modern, responsive aur secure Digital Ledger (Bahi Khata) Web Application jo 
 - Grahak ke net balance ke hisab se **automatic dynamic UPI QR Code** generate hota hai.
 - Grahak turant scan karke online payment bhej sakta hai.
 
+### 4. 📈 ब्याज खाता & Bank OD तुलना (Interest & OD Arbitrage Calculator)
+- **मासिक ब्याज गणना (% per Month)**: 1%, 1.5%, 2%, 3% या कस्टम दर पर समय का सटीक हिसाब (महीने + दिन ÷ 30).
+- **दिए गए पैसे व आंशिक वसूली का हिसाब**: जब पार्टी से पैसा वापस (कलेक्ट) होता है तो ब्याज व मूलधन सेटल होकर आगे के बचे मूलधन पर ब्याज चलता है.
+- **⚡ Bank OD Limit तुलना (13% वार्षिक)**: बैंक OD लिमिट से पैसा उठाकर पार्टी को ब्याज पर देने पर आपकी बैंक लागत कितनी बनी और आपका **शुद्ध मुनाफ़ा (Net Profit / Margin)** कितना बना — इसका लाइव कम्पेरिज़न (किधर जा रहे हैं हम?).
+- **सटीक हिसाब विवरण स्क्रीन (Screenshot Match)**: मूलधन हिसाब, ब्याज हिसाब, कुल बाकी रकम और खाते का सारांश.
+- **WhatsApp ब्याज पर्ची**: ग्राहक को पूरी अवधि, दर व ब्याज सहित पर्ची एक क्लिक में भेजें.
+
 ### 4. 📱 Desktop & Mobile Responsive (PWA App Feel)
 - **Desktop Layout**: Wide screen par 2-column view (Left side mein parties & overview, right side mein detailed ledger timeline & action buttons).
 - **Mobile App Layout**: Bottom navigation bar (Grahak, Rojnamcha, Reports, Settings), sticky green & red buttons ("Aapne Diye" aur "Aapko Mile").

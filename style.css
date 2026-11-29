@@ -141,3 +141,40 @@ body {
     display: none !important;
   }
 }
+
+/* Byaj Timeline Salmon / Peach Box (Matches Screenshot) */
+.byaj-period-card {
+  background-color: #fff9f5;
+  border: 1.5px solid #fed7aa;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+
+.byaj-period-header {
+  background-color: #ffedd5;
+  padding: 0.75rem 1rem;
+  font-weight: 800;
+  color: #9a3412;
+  font-size: 0.875rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #fed7aa;
+}
+
+.byaj-period-inner {
+  background-color: #ffffff;
+  margin: 0.75rem;
+  border-radius: 1rem;
+  padding: 1rem;
+  border: 1px solid #fee2e2;
+  font-size: 0.8125rem;
+  color: #334155;
+}
+
+.byaj-rate-btn.active {
+  background-color: #9a3412 !important;
+  color: #ffffff !important;
+  border-color: #9a3412 !important;
+}

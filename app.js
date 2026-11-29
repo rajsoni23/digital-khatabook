@@ -14,21 +14,23 @@ const DEFAULT_SETTINGS = {
   upiId: "shop@upi",
   pin: "1234",
   requirePinOnEntry: true,
-  lang: "hi" // 'hi' or 'en'
+  lang: "hi", // 'hi' or 'en'
+  defaultPartyInterestRate: 1.0, // 1% per month
+  defaultBankOdRate: 13.0 // 13% per year
 };
 
 // Initial sample parties if empty
 const SAMPLE_PARTIES = [
-  { id: "p_1", name: "Ramesh Sharma", phone: "9876543210", type: "customer", createdAt: new Date().toISOString() },
-  { id: "p_2", name: "Sunil General Store", phone: "9811223344", type: "supplier", createdAt: new Date().toISOString() },
-  { id: "p_3", name: "Pooja Verma", phone: "9988776655", type: "customer", createdAt: new Date().toISOString() }
+  { id: "p_1", name: "Ramesh Sharma", phone: "9876543210", type: "customer", interestRate: 1.0, createdAt: new Date().toISOString() },
+  { id: "p_2", name: "Dear Husband", phone: "9811223344", type: "customer", interestRate: 3.0, createdAt: new Date().toISOString() },
+  { id: "p_3", name: "Sunil General Store", phone: "9988776655", type: "supplier", interestRate: 1.5, createdAt: new Date().toISOString() }
 ];
 
 const SAMPLE_TRANSACTIONS = [
-  { id: "t_1", partyId: "p_1", type: "gave", amount: 1500, remark: "Kirana saman udhaar", date: new Date().toISOString().split('T')[0], mode: "Udhaar", createdAt: new Date().toISOString() },
-  { id: "t_2", partyId: "p_1", type: "got", amount: 500, remark: "GPay se jama", date: new Date().toISOString().split('T')[0], mode: "UPI / Online", createdAt: new Date().toISOString() },
-  { id: "t_3", partyId: "p_2", type: "got", amount: 4200, remark: "Wholesale stock delivery", date: new Date().toISOString().split('T')[0], mode: "Udhaar", createdAt: new Date().toISOString() },
-  { id: "t_4", partyId: "p_3", type: "gave", amount: 850, remark: "Daily dairy & sweets", date: new Date().toISOString().split('T')[0], mode: "Cash", createdAt: new Date().toISOString() }
+  { id: "t_1", partyId: "p_1", type: "gave", amount: 10000, remark: "Karobar udhaar", date: "2026-10-10", mode: "Bank OD", createdAt: new Date().toISOString() },
+  { id: "t_2", partyId: "p_1", type: "got", amount: 2000, remark: "GPay se jama", date: "2026-11-10", mode: "UPI / Online", createdAt: new Date().toISOString() },
+  { id: "t_3", partyId: "p_2", type: "gave", amount: 100, remark: "Udhaar payment", date: "2026-10-10", mode: "Bank OD", createdAt: new Date().toISOString() },
+  { id: "t_4", partyId: "p_3", type: "got", amount: 4200, remark: "Wholesale stock delivery", date: "2026-10-15", mode: "Udhaar", createdAt: new Date().toISOString() }
 ];
 
 let state = {
@@ -37,12 +39,16 @@ let state = {
   transactions: JSON.parse(localStorage.getItem('kb_transactions')) || SAMPLE_TRANSACTIONS,
   cashbook: JSON.parse(localStorage.getItem('kb_cashbook')) || [],
   currentPartyId: null,
-  activeTab: 'parties', // 'parties', 'suppliers', 'cashbook', 'reports', 'settings'
+  activeTab: 'parties', // 'parties', 'suppliers', 'byaj', 'cashbook', 'reports', 'settings'
   currentFilter: 'all', // 'all', 'get', 'give', 'settled'
   partyTypeSelection: 'customer',
   pinBuffer: '',
   pinCallback: null,
-  activeSlipTx: null
+  activeSlipTx: null,
+  byajCalculationDate: new Date().toISOString().split('T')[0],
+  byajActivePartyId: null,
+  byajPartyRateOverride: null,
+  byajOdRateOverride: null
 };
 
 // Save to LocalStorage
@@ -1324,7 +1330,23 @@ function populateSettingsForm() {
   document.getElementById('setting-upi-id').value = state.settings.upiId || '';
   document.getElementById('setting-pin-required').checked = state.settings.requirePinOnEntry !== false;
 
+  const defaultByajInp = document.getElementById('setting-default-byaj-rate');
+  const defaultOdInp = document.getElementById('setting-default-od-rate');
+  if (defaultByajInp) defaultByajInp.value = state.settings.defaultPartyInterestRate ?? 1.0;
+  if (defaultOdInp) defaultOdInp.value = state.settings.defaultBankOdRate ?? 13.0;
+
   updateSecurityIndicators();
+}
+
+function saveByajDefaultSettings() {
+  const byajRate = parseFloat(document.getElementById('setting-default-byaj-rate').value) || 1.0;
+  const odRate = parseFloat(document.getElementById('setting-default-od-rate').value) || 13.0;
+
+  state.settings.defaultPartyInterestRate = byajRate;
+  state.settings.defaultBankOdRate = odRate;
+
+  persistState();
+  showToast(state.settings.lang === 'hi' ? "Default ब्याज दर व Bank OD दर save हो गई!" : "Default Byaj & Bank OD rates saved!");
 }
 
 function saveBusinessSettings() {
@@ -1375,11 +1397,13 @@ function switchTab(tabName) {
   const viewCashbook = document.getElementById('view-cashbook');
   const viewReports = document.getElementById('view-reports');
   const viewSettings = document.getElementById('view-settings');
+  const viewByaj = document.getElementById('view-byaj');
 
-  viewParties.classList.toggle('hidden', tabName !== 'parties' && tabName !== 'suppliers');
-  viewCashbook.classList.toggle('hidden', tabName !== 'cashbook');
-  viewReports.classList.toggle('hidden', tabName !== 'reports');
-  viewSettings.classList.toggle('hidden', tabName !== 'settings');
+  if (viewParties) viewParties.classList.toggle('hidden', tabName !== 'parties' && tabName !== 'suppliers');
+  if (viewCashbook) viewCashbook.classList.toggle('hidden', tabName !== 'cashbook');
+  if (viewReports) viewReports.classList.toggle('hidden', tabName !== 'reports');
+  if (viewSettings) viewSettings.classList.toggle('hidden', tabName !== 'settings');
+  if (viewByaj) viewByaj.classList.toggle('hidden', tabName !== 'byaj');
 
   // Desktop sidebar nav
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -1400,6 +1424,8 @@ function switchTab(tabName) {
   // Action based on tab
   if (tabName === 'parties' || tabName === 'suppliers') {
     renderPartiesList();
+  } else if (tabName === 'byaj') {
+    renderByajView();
   } else if (tabName === 'cashbook') {
     const today = new Date().toISOString().split('T')[0];
     const dateInput = document.getElementById('cashbook-date-filter');
@@ -1477,6 +1503,494 @@ function triggerCelebration() {
       origin: { y: 0.7 }
     });
   }
+}
+
+// ==========================================
+// 16. BYAJ KHATA & BANK OD COMPARISON ENGINE
+// ==========================================
+
+function calculatePeriodDuration(startDateStr, endDateStr) {
+  const start = new Date(startDateStr);
+  const end = new Date(endDateStr);
+
+  if (end <= start) {
+    return { months: 0, days: 0, totalDays: 0, timeInMonths: 0, formattedPeriod: "0 days" };
+  }
+
+  // Exact calendar difference in days
+  const totalDays = Math.round((end - start) / (1000 * 60 * 60 * 24));
+
+  // Calendar month calculation matching the user's screenshot
+  let d1 = start.getDate();
+  let m1 = start.getMonth();
+  let y1 = start.getFullYear();
+
+  let d2 = end.getDate();
+  let m2 = end.getMonth();
+  let y2 = end.getFullYear();
+
+  let months = (y2 - y1) * 12 + (m2 - m1);
+  let days = d2 - d1;
+
+  if (days < 0) {
+    months -= 1;
+    const prevMonthLastDay = new Date(y2, m2, 0).getDate();
+    days += prevMonthLastDay;
+  }
+
+  if (months < 0) {
+    months = 0;
+    days = totalDays;
+  }
+
+  // Exact 30-day month conversion as shown in screenshot: timeInMonths = months + (days / 30)
+  const timeInMonths = parseFloat((months + (days / 30)).toFixed(4));
+
+  return {
+    months,
+    days,
+    totalDays,
+    timeInMonths,
+    formattedPeriod: months > 0
+      ? (days > 0 ? `${months} month ${days} days` : `${months} month`)
+      : `${days} days`
+  };
+}
+
+function calculateByajAndOdDetailed(partyId, targetDateStr, customPartyRate, customOdRate) {
+  const party = state.parties.find(p => p.id === partyId) || state.parties[0];
+  if (!party) {
+    return {
+      party: { name: 'Grahak' },
+      partyMonthlyRate: 1.0,
+      bankYearlyOdRate: 13.0,
+      targetDate: targetDateStr || new Date().toISOString().split('T')[0],
+      periods: [],
+      totalGave: 0,
+      totalGot: 0,
+      netPrincipal: 0,
+      totalPartyInterest: 0,
+      totalBankCost: 0,
+      netArbitrage: 0,
+      grandTotalDue: 0
+    };
+  }
+
+  const partyMonthlyRate = customPartyRate !== null && customPartyRate !== undefined
+    ? parseFloat(customPartyRate)
+    : (party.interestRate ?? state.settings.defaultPartyInterestRate ?? 1.0);
+
+  const bankYearlyOdRate = customOdRate !== null && customOdRate !== undefined
+    ? parseFloat(customOdRate)
+    : (state.settings.defaultBankOdRate ?? 13.0);
+
+  const targetDate = targetDateStr || state.byajCalculationDate || new Date().toISOString().split('T')[0];
+
+  // Get transactions for party up to targetDate, sorted by date ascending
+  const txs = state.transactions
+    .filter(t => t.partyId === party.id && t.date <= targetDate)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  let periods = [];
+  let currentPrincipal = 0;
+  let totalPartyInterestAccrued = 0;
+  let totalBankCostAccrued = 0;
+  let totalGave = 0;
+  let totalGot = 0;
+
+  if (txs.length === 0) {
+    return {
+      party,
+      partyMonthlyRate,
+      bankYearlyOdRate,
+      targetDate,
+      periods: [],
+      totalGave: 0,
+      totalGot: 0,
+      netPrincipal: 0,
+      totalPartyInterest: 0,
+      totalBankCost: 0,
+      netArbitrage: 0,
+      grandTotalDue: 0
+    };
+  }
+
+  // Iterate through transactions and calculate step-by-step periods
+  for (let i = 0; i < txs.length; i++) {
+    const tx = txs[i];
+    const txAmt = parseFloat(tx.amount) || 0;
+    const isGave = tx.type === 'gave';
+
+    if (isGave) {
+      totalGave += txAmt;
+    } else {
+      totalGot += txAmt;
+    }
+
+    // Determine the end of this interest-bearing segment:
+    // next transaction's date or the targetDate
+    const nextDate = (i + 1 < txs.length) ? txs[i + 1].date : targetDate;
+
+    if (isGave) {
+      currentPrincipal += txAmt;
+    } else {
+      // Amount collected from party: reduces principal
+      currentPrincipal = Math.max(0, currentPrincipal - txAmt);
+    }
+
+    const duration = calculatePeriodDuration(tx.date, nextDate);
+
+    // Interest on the active principal for this period
+    let periodPartyInterest = 0;
+    let periodBankCost = 0;
+
+    if (currentPrincipal > 0 && duration.totalDays > 0) {
+      // Party monthly simple interest: Principal * (Rate/100) * TimeInMonths
+      periodPartyInterest = currentPrincipal * (partyMonthlyRate / 100) * duration.timeInMonths;
+      // Bank OD yearly simple interest: Principal * (Rate/100) * (totalDays / 365)
+      periodBankCost = currentPrincipal * (bankYearlyOdRate / 100) * (duration.totalDays / 365);
+    }
+
+    totalPartyInterestAccrued += periodPartyInterest;
+    totalBankCostAccrued += periodBankCost;
+
+    const startDateFormatted = new Date(tx.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const nextDateFormatted = new Date(nextDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+    periods.push({
+      txIndex: i + 1,
+      tx,
+      isGave,
+      amount: txAmt,
+      startDate: tx.date,
+      nextDate: nextDate,
+      startDateFormatted,
+      nextDateFormatted,
+      activePrincipal: currentPrincipal,
+      duration,
+      periodPartyInterest,
+      periodBankCost,
+      periodNetMargin: periodPartyInterest - periodBankCost,
+      accumulatedInterestSoFar: totalPartyInterestAccrued,
+      accumulatedTotalDue: currentPrincipal + totalPartyInterestAccrued
+    });
+  }
+
+  const netPrincipal = currentPrincipal;
+  const netArbitrage = totalPartyInterestAccrued - totalBankCostAccrued;
+  const grandTotalDue = netPrincipal + totalPartyInterestAccrued;
+
+  return {
+    party,
+    partyMonthlyRate,
+    bankYearlyOdRate,
+    targetDate,
+    periods,
+    totalGave,
+    totalGot,
+    netPrincipal,
+    totalPartyInterest: totalPartyInterestAccrued,
+    totalBankCost: totalBankCostAccrued,
+    netArbitrage,
+    grandTotalDue
+  };
+}
+
+function renderByajView() {
+  const container = document.getElementById('view-byaj');
+  if (!container) return;
+
+  // Populate party dropdown
+  const partySelect = document.getElementById('byaj-party-select');
+  if (partySelect) {
+    let optionsHtml = '';
+    state.parties.forEach(p => {
+      optionsHtml += `<option value="${p.id}" ${p.id === (state.byajActivePartyId || state.currentPartyId) ? 'selected' : ''}>${p.name} (${p.phone || 'No phone'})</option>`;
+    });
+    partySelect.innerHTML = optionsHtml;
+  }
+
+  const activePartyId = partySelect?.value || state.byajActivePartyId || state.currentPartyId || (state.parties[0] && state.parties[0].id);
+  state.byajActivePartyId = activePartyId;
+
+  // Date picker value
+  const dateInput = document.getElementById('byaj-calc-date');
+  if (dateInput) {
+    if (!state.byajCalculationDate) {
+      state.byajCalculationDate = new Date().toISOString().split('T')[0];
+    }
+    dateInput.value = state.byajCalculationDate;
+  }
+
+  // Calculate detailed Byaj & Bank OD
+  const result = calculateByajAndOdDetailed(activePartyId, state.byajCalculationDate, state.byajPartyRateOverride, state.byajOdRateOverride);
+
+  // Update Party Name & Rate Header
+  const partyNameEl = document.getElementById('byaj-card-party-name');
+  const rateDisplayEl = document.getElementById('byaj-card-rate-display');
+  const odDisplayEl = document.getElementById('byaj-card-od-display');
+
+  if (partyNameEl) partyNameEl.textContent = result.party.name;
+  if (rateDisplayEl) rateDisplayEl.textContent = `${result.partyMonthlyRate}% per Month`;
+  if (odDisplayEl) odDisplayEl.textContent = `${result.bankYearlyOdRate}% वार्षिक (Yearly)`;
+
+  // Highlight active rate button
+  document.querySelectorAll('.byaj-rate-btn').forEach(btn => {
+    const btnRate = parseFloat(btn.textContent);
+    btn.classList.toggle('active', btnRate === result.partyMonthlyRate);
+  });
+
+  // Update ⚡ Bank OD vs Party Comparison Card
+  const compPartyIntEl = document.getElementById('od-comp-party-interest');
+  const compBankCostEl = document.getElementById('od-comp-bank-cost');
+  const compMarginEl = document.getElementById('od-comp-net-margin');
+  const compMarginBox = document.getElementById('od-comp-margin-box');
+  const marginBadge = document.getElementById('od-margin-badge');
+  const analysisText = document.getElementById('od-analysis-text');
+
+  if (compPartyIntEl) compPartyIntEl.textContent = `₹${result.totalPartyInterest.toFixed(2)}`;
+  if (compBankCostEl) compBankCostEl.textContent = `₹${result.totalBankCost.toFixed(2)}`;
+
+  const isProfit = result.netArbitrage >= 0;
+  if (compMarginEl) compMarginEl.textContent = `${isProfit ? '+' : ''} ₹${result.netArbitrage.toFixed(2)}`;
+
+  if (marginBadge) {
+    if (isProfit) {
+      marginBadge.textContent = "मुनाफ़े में हैं (Net Profit)";
+      marginBadge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-slate-950 uppercase tracking-wide";
+    } else {
+      marginBadge.textContent = "नुकसान में हैं (Loss Warning)";
+      marginBadge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white uppercase tracking-wide";
+    }
+  }
+
+  if (compMarginBox) {
+    if (isProfit) {
+      compMarginBox.className = "bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-3";
+    } else {
+      compMarginBox.className = "bg-rose-950/60 border border-rose-500/40 rounded-2xl p-3";
+    }
+  }
+
+  if (analysisText) {
+    if (isProfit) {
+      analysisText.innerHTML = `<strong>अपन मुनाफे में हैं:</strong> Bank OD से ${result.bankYearlyOdRate}% वार्षिक पर पैसा लेकर पार्टी को ${result.partyMonthlyRate}% मासिक (${(result.partyMonthlyRate * 12).toFixed(1)}% वार्षिक) पर दिया — <strong>₹${result.netArbitrage.toFixed(2)}</strong> का शुद्ध लाभ हो रहा है!`;
+    } else {
+      analysisText.innerHTML = `<strong>चेतावनी:</strong> पार्टी ब्याज दर (${result.partyMonthlyRate}% मासिक = ${(result.partyMonthlyRate * 12).toFixed(1)}% वार्षिक) बैंक OD लागत (${result.bankYearlyOdRate}% वार्षिक) से कम है! आपको <strong>₹${Math.abs(result.netArbitrage).toFixed(2)}</strong> का नुकसान हो रहा है।`;
+    }
+  }
+
+  // Update Timeline Cards (Matching Screenshot)
+  const timelineContainer = document.getElementById('byaj-timeline-container');
+  if (timelineContainer) {
+    if (result.periods.length === 0) {
+      timelineContainer.innerHTML = `
+        <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center text-slate-400 text-sm">
+          <i data-lucide="receipt" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+          <p class="font-bold text-slate-700">इस पार्टी के लिए अभी कोई लेनदेन (Transaction) नहीं है</p>
+          <p class="text-xs text-slate-400 mt-1">खाते में जाकर 'आपने दिए' या 'आपको मिले' एंट्री जोड़ें</p>
+        </div>
+      `;
+    } else {
+      let timelineHtml = '';
+      result.periods.forEach(p => {
+        timelineHtml += `
+          <div class="byaj-period-card">
+            <!-- Period Header (Salmon Box from Screenshot) -->
+            <div class="byaj-period-header">
+              <span>${p.startDateFormatted}</span>
+              <span>${p.txIndex}. ${p.isGave ? 'आपने दिए' : 'आपको मिले'} ₹ ${p.amount.toLocaleString('en-IN')}</span>
+            </div>
+
+            <!-- Inner White Card with Step-by-Step Breakdown (Screenshot) -->
+            <div class="byaj-period-inner space-y-2">
+              <div class="font-bold text-slate-800">₹ ${p.amount.toLocaleString('en-IN')} ${p.isGave ? 'मूलधन राशि' : 'जमा रकम'}</div>
+              <div class="text-xs text-slate-500">₹ ${p.periodPartyInterest.toFixed(2)} ब्याज की रकम</div>
+              <div class="text-[11px] text-slate-400 italic">Note: Additional interest is not applied on received interest.</div>
+
+              <!-- समय का हिसाब -->
+              <div class="pt-2 border-t border-slate-100">
+                <div class="font-black text-xs text-slate-700 mb-1">समय का हिसाब</div>
+                <div class="text-xs text-indigo-700 font-semibold">${p.startDateFormatted} - ${p.nextDateFormatted}</div>
+                ${p.duration.months > 0 ? `
+                  <div class="text-xs text-slate-600">
+                    ${p.startDateFormatted} - ${p.nextDateFormatted} = <strong>${p.duration.months} month</strong>
+                  </div>
+                  <div class="text-xs text-slate-600">
+                    + ${p.duration.days} days
+                  </div>
+                ` : ''}
+                <div class="text-xs font-bold text-slate-800 mt-1">
+                  कुल: ${p.duration.formattedPeriod}
+                </div>
+                <div class="text-xs font-mono text-slate-700 bg-slate-50 p-1.5 rounded-lg border border-slate-200 mt-1">
+                  समय = ${p.duration.months} + (${p.duration.days}/30) = <strong>${p.duration.timeInMonths.toFixed(2)} months</strong>
+                </div>
+                <div class="text-xs font-mono font-bold text-amber-900 bg-amber-50 p-2 rounded-lg border border-amber-200 mt-1">
+                  मूलधन पर ब्याज = ${p.activePrincipal.toFixed(2)} × ${(result.partyMonthlyRate / 100).toFixed(4)} × ${p.duration.timeInMonths.toFixed(2)} = <strong>₹ ${p.periodPartyInterest.toFixed(2)}</strong>
+                </div>
+              </div>
+
+              <!-- Subtotals (Screenshot Style) -->
+              <div class="pt-2 border-t border-slate-100 space-y-0.5 text-xs">
+                <div class="flex justify-between">
+                  <span class="text-slate-500">मूलधन राशि</span>
+                  <span class="font-bold text-slate-800">= ₹ ${p.activePrincipal.toFixed(2)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">कुल ब्याज</span>
+                  <span class="font-bold text-emerald-700">= ₹ ${p.periodPartyInterest.toFixed(2)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">कुल रकम</span>
+                  <span class="font-bold text-slate-800">= ₹ ${p.activePrincipal.toFixed(2)}</span>
+                </div>
+                <div class="flex justify-between font-black text-slate-900 pt-1 border-t border-dashed border-slate-200">
+                  <span>कुल मिलाकर</span>
+                  <span class="text-indigo-900">= ₹ ${(p.activePrincipal + p.periodPartyInterest).toFixed(2)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 pt-1">
+                  + ₹ ${p.activePrincipal.toFixed(2)} मूलधन बैलेंस पर<br>
+                  + ₹ ${p.periodPartyInterest.toFixed(2)} ब्याज की रकम पर
+                </div>
+              </div>
+
+              <!-- Bank OD Cost Comparison for this segment -->
+              <div class="pt-2 border-t border-dashed border-slate-200 flex flex-wrap items-center justify-between gap-1 text-[11px] bg-slate-50 p-2 rounded-xl">
+                <div class="text-slate-600">
+                  🏦 Bank OD लागत (${result.bankYearlyOdRate}% वार्षिक): <strong class="text-rose-600">₹ ${p.periodBankCost.toFixed(2)}</strong> (${p.duration.totalDays} दिन)
+                </div>
+                <div class="font-bold ${p.periodNetMargin >= 0 ? 'text-emerald-700' : 'text-rose-600'}">
+                  📊 शुद्ध लाभ: ${p.periodNetMargin >= 0 ? '+' : ''} ₹ ${p.periodNetMargin.toFixed(2)}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      timelineContainer.innerHTML = timelineHtml;
+    }
+  }
+
+  // Update Blue Summary Card (Screenshot Style)
+  const targetDateFmt = new Date(result.targetDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const sumDate1 = document.getElementById('byaj-sum-date');
+  const sumDate2 = document.getElementById('byaj-sum-date-2');
+  const sumPrinTop = document.getElementById('byaj-sum-prin-top');
+  const sumNetPrin = document.getElementById('byaj-sum-net-prin');
+  const sumNetInt = document.getElementById('byaj-sum-net-int');
+  const sumGrandTotal = document.getElementById('byaj-sum-grand-total');
+
+  if (sumDate1) sumDate1.textContent = targetDateFmt;
+  if (sumDate2) sumDate2.textContent = targetDateFmt;
+  if (sumPrinTop) sumPrinTop.textContent = `+ ${result.netPrincipal.toFixed(1)}`;
+  if (sumNetPrin) sumNetPrin.textContent = `+ ₹ ${result.netPrincipal.toLocaleString('en-IN')}`;
+  if (sumNetInt) sumNetInt.textContent = `+ ₹ ${result.totalPartyInterest.toFixed(2)}`;
+  if (sumGrandTotal) sumGrandTotal.textContent = `₹ ${result.grandTotalDue.toFixed(2)}`;
+
+  // Update खाते का सारांश (Bottom Card)
+  const totalGaveEl = document.getElementById('byaj-card-total-gave');
+  const totalGotEl = document.getElementById('byaj-card-total-got');
+  const totalIntEl = document.getElementById('byaj-card-total-interest');
+  const totalMarginEl = document.getElementById('byaj-card-total-margin');
+
+  if (totalGaveEl) totalGaveEl.textContent = `₹ ${result.totalGave.toLocaleString('en-IN')}`;
+  if (totalGotEl) totalGotEl.textContent = `₹ ${result.totalGot.toLocaleString('en-IN')}`;
+  if (totalIntEl) totalIntEl.textContent = `₹ ${result.totalPartyInterest.toFixed(2)}`;
+  if (totalMarginEl) totalMarginEl.textContent = `${isProfit ? '+' : ''} ₹ ${result.netArbitrage.toFixed(2)}`;
+
+  lucide.createIcons();
+}
+
+function openPartyByajDetail(partyId) {
+  state.byajActivePartyId = partyId;
+  state.byajPartyRateOverride = null;
+  state.byajOdRateOverride = null;
+  switchTab('byaj');
+}
+
+function setByajDateToday() {
+  state.byajCalculationDate = new Date().toISOString().split('T')[0];
+  renderByajView();
+}
+
+function handleByajDateChange() {
+  const dateInput = document.getElementById('byaj-calc-date');
+  if (dateInput && dateInput.value) {
+    state.byajCalculationDate = dateInput.value;
+    renderByajView();
+  }
+}
+
+function handleByajPartySelect(partyId) {
+  state.byajActivePartyId = partyId;
+  state.byajPartyRateOverride = null;
+  renderByajView();
+}
+
+function setByajPartyRate(rate) {
+  state.byajPartyRateOverride = rate;
+  renderByajView();
+  showToast(`Party Byaj Dar: ${rate}% प्रतिमाह सेट हो गई!`);
+}
+
+function promptCustomPartyRate() {
+  const current = state.byajPartyRateOverride ?? 1.0;
+  const val = prompt("पार्टी ब्याज दर (% प्रतिमाह / Monthly) दर्ज करें:", current);
+  if (val !== null && !isNaN(parseFloat(val))) {
+    setByajPartyRate(parseFloat(val));
+  }
+}
+
+function setByajOdRate(rate) {
+  state.byajOdRateOverride = rate;
+  renderByajView();
+  showToast(`Bank OD दर: ${rate}% वार्षिक सेट हो गई!`);
+}
+
+function promptCustomOdRate() {
+  const current = state.byajOdRateOverride ?? 13.0;
+  const val = prompt("Bank OD लागत दर (% वार्षिक / Yearly) दर्ज करें:", current);
+  if (val !== null && !isNaN(parseFloat(val))) {
+    setByajOdRate(parseFloat(val));
+  }
+}
+
+function shareByajWhatsApp() {
+  const partyId = state.byajActivePartyId || state.currentPartyId || (state.parties[0] && state.parties[0].id);
+  const result = calculateByajAndOdDetailed(partyId, state.byajCalculationDate, state.byajPartyRateOverride, state.byajOdRateOverride);
+  if (!result || !result.party) return;
+
+  const targetDateFmt = new Date(result.targetDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  let msg = `*ब्याज सहित हिसाब का विवरण*\n` +
+    `_${state.settings.shopName || "Mera Karobar"}_\n\n` +
+    `👤 *Grahak:* ${result.party.name}\n` +
+    `📅 *Hisab Ki Tareekh:* ${targetDateFmt}\n` +
+    `📈 *Byaj Dar:* ${result.partyMonthlyRate}% per Month\n\n` +
+    `--------------------------------\n` +
+    `💵 *Kul Muldhan (Principal):* ₹${result.netPrincipal.toLocaleString('en-IN')}\n` +
+    `💰 *Kul Byaj (Interest):* ₹${result.totalPartyInterest.toFixed(2)}\n` +
+    `👉 *KUL BAKI RAKAM (LENA):* ₹${result.grandTotalDue.toFixed(2)}\n` +
+    `--------------------------------\n\n`;
+
+  if (result.periods.length > 0) {
+    msg += `*Avadhi Ka Hisab:*\n`;
+    result.periods.forEach(p => {
+      msg += `• ${p.startDateFormatted} - ${p.nextDateFormatted}: ${p.duration.formattedPeriod} (Byaj: ₹${p.periodPartyInterest.toFixed(2)})\n`;
+    });
+    msg += `\n`;
+  }
+
+  msg += `UPI ID for Payment: ${state.settings.upiId || ''}\n` +
+    `Dhanyawad!\n_${state.settings.shopName || ''}_`;
+
+  const phone = result.party.phone ? result.party.phone.replace(/\D/g, '') : '';
+  const url = phone.length >= 10
+    ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(msg)}`
+    : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+
+  window.open(url, '_blank');
 }
 
 // ==========================================
