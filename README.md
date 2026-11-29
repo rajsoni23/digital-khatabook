@@ -45,7 +45,12 @@ Ek modern, responsive aur secure Digital Ledger (Bahi Khata) Web Application jo 
 ### 7. 🌐 Multi-Language (हिंदी & English)
 - 1-Click mein puri app ki bhasha Hindi aur English ke beech badlein.
 
-### 8. 💾 100% Offline-First & Data Backup (JSON & Excel)
+### 8. ☁️ Firebase Cloud Database (Real-time Cloud Sync)
+- **Live Cloud Sync**: Firebase Firestore (`byajkhata-815bc`) se connect hai — mobile aur computer dono par real-time bina kisi manual refresh ke hisab sync hota hai.
+- **Offline + Cloud Dual Architecture**: Internet na hone par bhi offline chalta hai aur internet aate hi cloud par automatic sync ho jata hai.
+- **MongoDB Ready**: Schema clean JSON documents mein structured hai, jise aage chal kar aasani se MongoDB / Node.js backend par migrate kiya ja sakta hai.
+
+### 9. 💾 100% Offline-First & Data Backup (JSON & Excel)
 - Saara data browser ke `localStorage` mein surakshit rehta hai (bina internet ke bhi kaam karta hai).
 - **1-Click JSON Backup & Restore**: Apna poora data download karke surakshit rakh sakte hain aur naye phone/computer par restore kar sakte hain.
 - **Excel / CSV Report**: Sabhi entries ko Excel sheet mein download karein.

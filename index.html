@@ -57,6 +57,10 @@
   <!-- Canvas Confetti -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
+  <!-- Firebase App & Firestore SDKs (Cloud Database & Live Sync) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="h-full bg-slate-50 text-slate-800 antialiased select-none font-sans overflow-x-hidden">
@@ -172,6 +176,13 @@
             <i data-lucide="languages" class="w-3.5 h-3.5 text-teal-600"></i>
             <span id="mobile-lang-btn">हिंदी</span>
           </button>
+
+          <!-- Firebase Cloud Sync Status Indicator -->
+          <div id="firebase-cloud-status" onclick="switchTab('settings')" class="cursor-pointer flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition-all" title="Firebase Cloud Database Live Sync">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="hidden sm:inline" id="cloud-status-text">Cloud Sync</span>
+            <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-600 sm:hidden"></i>
+          </div>
 
           <!-- Security Lock Status Indicator / Quick Lock -->
           <button onclick="lockAppNow()" id="btn-quick-lock" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-medium" title="PIN Protected">
@@ -710,6 +721,35 @@
           <div class="mb-6">
             <h2 class="text-xl font-bold text-slate-800" data-i18n="settingsTitle">Security, Passcode & Business Settings</h2>
             <p class="text-xs sm:text-sm text-slate-500" data-i18n="settingsSubtitle">Khata security, UPI payment setup aur vyapar profile</p>
+          </div>
+
+          <!-- FIREBASE CLOUD DATABASE & LIVE SYNC CARD -->
+          <div class="bg-gradient-to-r from-slate-900 to-indigo-950 rounded-2xl border border-indigo-800/60 shadow-md p-5 mb-5 text-white space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                  <i data-lucide="cloud" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                    <span>Firebase Cloud Database (Live Cloud Sync)</span>
+                    <span id="setting-cloud-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-slate-950 uppercase">Active</span>
+                  </h3>
+                  <p class="text-xs text-slate-400">Project: <span class="text-amber-300 font-mono">byajkhata-815bc</span> | Live Multi-device Realtime Sync</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-indigo-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div class="text-slate-300">
+                <span class="text-slate-400">Sync Status:</span> <span id="setting-cloud-status-text" class="font-bold text-emerald-400">Cloud Connected & Synced</span>
+                <p class="text-[11px] text-slate-400 mt-0.5">Mobile aur Computer dono par data real-time live sync hota hai.</p>
+              </div>
+              <button onclick="manualSyncToCloud()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow flex items-center gap-1.5 self-start sm:self-auto transition-all">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Sync to Cloud Now</span>
+              </button>
+            </div>
           </div>
 
           <!-- PASSCODE SETTINGS CARD (Highlight requirement) -->

@@ -51,12 +51,171 @@ let state = {
   byajOdRateOverride: null
 };
 
-// Save to LocalStorage
+// ==========================================
+// FIREBASE CONFIGURATION & CLOUD DATABASE
+// ==========================================
+const firebaseConfig = {
+  apiKey: "AIzaSyBM8JW4zyrnUTDhKa3FGF6sVyurTNc6dRY",
+  authDomain: "byajkhata-815bc.firebaseapp.com",
+  projectId: "byajkhata-815bc",
+  storageBucket: "byajkhata-815bc.firebasestorage.app",
+  messagingSenderId: "9847910691",
+  appId: "1:9847910691:web:7ad33287b8360efb435c96"
+};
+
+let firebaseDb = null;
+let cloudSyncActive = false;
+let isInitialCloudLoad = true;
+
+function initFirebase() {
+  try {
+    if (typeof firebase !== 'undefined') {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      firebaseDb = firebase.firestore();
+      setupRealtimeCloudListener();
+      updateCloudStatus(true, "Cloud Connected & Live");
+    } else {
+      console.warn("Firebase SDK not loaded, working in Local Storage mode");
+      updateCloudStatus(false, "Offline / Local Mode");
+    }
+  } catch (err) {
+    console.error("Firebase init error:", err);
+    updateCloudStatus(false, "Local Mode (" + err.message + ")");
+  }
+}
+
+function setupRealtimeCloudListener() {
+  if (!firebaseDb) return;
+
+  firebaseDb.collection("byajkhata_data").doc("main_store")
+    .onSnapshot((doc) => {
+      if (doc && doc.exists) {
+        const data = doc.data();
+        let hasChanges = false;
+
+        if (data.parties && Array.isArray(data.parties)) {
+          if (JSON.stringify(state.parties) !== JSON.stringify(data.parties)) {
+            state.parties = data.parties;
+            hasChanges = true;
+          }
+        }
+        if (data.transactions && Array.isArray(data.transactions)) {
+          if (JSON.stringify(state.transactions) !== JSON.stringify(data.transactions)) {
+            state.transactions = data.transactions;
+            hasChanges = true;
+          }
+        }
+        if (data.cashbook && Array.isArray(data.cashbook)) {
+          if (JSON.stringify(state.cashbook) !== JSON.stringify(data.cashbook)) {
+            state.cashbook = data.cashbook;
+            hasChanges = true;
+          }
+        }
+        if (data.settings && typeof data.settings === 'object') {
+          state.settings = { ...state.settings, ...data.settings };
+          hasChanges = true;
+        }
+
+        if (hasChanges || isInitialCloudLoad) {
+          isInitialCloudLoad = false;
+          // Cache to localStorage
+          localStorage.setItem('kb_parties', JSON.stringify(state.parties));
+          localStorage.setItem('kb_transactions', JSON.stringify(state.transactions));
+          localStorage.setItem('kb_cashbook', JSON.stringify(state.cashbook));
+          localStorage.setItem('kb_settings', JSON.stringify(state.settings));
+
+          renderApp();
+          if (state.activeTab === 'byaj') {
+            renderByajView();
+          }
+        }
+
+        cloudSyncActive = true;
+        updateCloudStatus(true, "Cloud Connected & Synced");
+      } else {
+        // Document does not exist yet on Firebase, push current state
+        syncStateToFirebase();
+      }
+    }, (error) => {
+      console.warn("Firestore listener error (check rules if in test mode):", error);
+      cloudSyncActive = false;
+      updateCloudStatus(false, "Local Mode (Firestore Rules pending)");
+    });
+}
+
+function syncStateToFirebase() {
+  if (!firebaseDb) return;
+
+  updateCloudStatus(true, "Syncing to Cloud...", true);
+
+  const payload = {
+    parties: state.parties,
+    transactions: state.transactions,
+    cashbook: state.cashbook,
+    settings: state.settings,
+    updatedAt: new Date().toISOString()
+  };
+
+  firebaseDb.collection("byajkhata_data").doc("main_store").set(payload, { merge: true })
+    .then(() => {
+      cloudSyncActive = true;
+      updateCloudStatus(true, "Cloud Connected & Synced");
+    })
+    .catch((err) => {
+      console.warn("Firebase sync error:", err);
+      updateCloudStatus(false, "Local Mode (Check Firestore Rules)");
+    });
+}
+
+function updateCloudStatus(isOnline, statusMessage, isSyncing = false) {
+  const statusBadge = document.getElementById('firebase-cloud-status');
+  const statusText = document.getElementById('cloud-status-text');
+  const settingBadge = document.getElementById('setting-cloud-badge');
+  const settingText = document.getElementById('setting-cloud-status-text');
+
+  if (statusText) {
+    statusText.textContent = isSyncing ? "Syncing..." : (isOnline ? "Cloud Sync" : "Local Mode");
+  }
+
+  if (statusBadge) {
+    if (isSyncing) {
+      statusBadge.className = "cursor-pointer flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold";
+    } else if (isOnline) {
+      statusBadge.className = "cursor-pointer flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold";
+    } else {
+      statusBadge.className = "cursor-pointer flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-semibold";
+    }
+  }
+
+  if (settingBadge) {
+    settingBadge.textContent = isOnline ? "Active" : "Local Mode";
+    settingBadge.className = isOnline 
+      ? "px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-slate-950 uppercase"
+      : "px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-500 text-white uppercase";
+  }
+
+  if (settingText) {
+    settingText.textContent = statusMessage;
+    settingText.className = isOnline ? "font-bold text-emerald-400" : "font-bold text-slate-400";
+  }
+}
+
+function manualSyncToCloud() {
+  showToast("Syncing with Firebase Cloud...");
+  syncStateToFirebase();
+}
+
+// Save to LocalStorage and Firebase
 function persistState() {
   localStorage.setItem('kb_settings', JSON.stringify(state.settings));
   localStorage.setItem('kb_parties', JSON.stringify(state.parties));
   localStorage.setItem('kb_transactions', JSON.stringify(state.transactions));
   localStorage.setItem('kb_cashbook', JSON.stringify(state.cashbook));
+
+  // Sync to Cloud
+  syncStateToFirebase();
 }
 
 // ==========================================
@@ -2016,6 +2175,9 @@ function renderApp() {
 window.addEventListener('DOMContentLoaded', () => {
   renderApp();
   lucide.createIcons();
+
+  // Initialize Firebase Cloud Database
+  initFirebase();
 
   // Register service worker if supported
   if ('serviceWorker' in navigator) {
