@@ -9,6 +9,9 @@
   <meta name="theme-color" content="#0d9488">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230d9488'><path d='M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z'/></svg>">
   
@@ -61,7 +64,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2.6">
 </head>
 <body class="h-full bg-slate-50 text-slate-800 antialiased select-none font-sans overflow-x-hidden">
 
@@ -213,6 +216,44 @@
             
             <!-- Summary Header Box (Khatabook Style Red / Green Cards) -->
             <div class="p-4 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200">
+              
+              <!-- EXPENSE MANAGER PRO: HERO ARBITRAGE CARD ("किधर जा रहे हैं हम?") -->
+              <div onclick="switchTab('byaj')" class="cursor-pointer bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-3.5 mb-3 text-white shadow-md border border-indigo-800/60 transition-all hover:scale-[1.01]">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
+                      <i data-lucide="scale" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div>
+                      <h4 class="font-black text-xs text-white flex items-center gap-1.5">
+                        <span>Bank OD vs ब्याज तुलना</span>
+                        <span id="hero-arbitrage-badge" class="px-1.5 py-0.2 rounded text-[9px] font-black bg-emerald-500 text-slate-950 uppercase">मुनाफ़े में हैं</span>
+                      </h4>
+                      <p class="text-[10px] text-slate-400">किधर जा रहे हैं हम? (बैंक 13% vs पार्टी ब्याज)</p>
+                    </div>
+                  </div>
+                  <span class="text-[10px] text-indigo-300 font-bold flex items-center gap-0.5">
+                    <span>विवरण</span>
+                    <i data-lucide="chevron-right" class="w-3 h-3"></i>
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1.5 text-center pt-2 border-t border-indigo-800/50 text-[11px]">
+                  <div class="bg-white/5 rounded-lg p-1.5">
+                    <span class="text-[9px] text-slate-400 block">पार्टी ब्याज</span>
+                    <span id="hero-party-interest" class="font-black text-emerald-400">₹0</span>
+                  </div>
+                  <div class="bg-white/5 rounded-lg p-1.5">
+                    <span class="text-[9px] text-slate-400 block">Bank 13% OD</span>
+                    <span id="hero-bank-cost" class="font-black text-rose-400">₹0</span>
+                  </div>
+                  <div id="hero-profit-box" class="bg-emerald-950/80 rounded-lg p-1.5 border border-emerald-500/30">
+                    <span class="text-[9px] text-emerald-300 block">शुद्ध मुनाफ़ा</span>
+                    <span id="hero-net-profit" class="font-black text-emerald-300">+ ₹0</span>
+                  </div>
+                </div>
+              </div>
+
               <div class="grid grid-cols-2 gap-3">
                 <!-- You will get (Lene hain) -->
                 <div class="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3 shadow-xs">
@@ -253,6 +294,7 @@
                 <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
                   <button onclick="setFilter('all')" id="filter-all" class="filter-chip active px-3 py-1 rounded-full font-medium whitespace-nowrap bg-slate-900 text-white">Sabhi (All)</button>
                   <button onclick="setFilter('get')" id="filter-get" class="filter-chip px-3 py-1 rounded-full font-medium whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">Lene Hain (₹)</button>
+                  <button onclick="setFilter('byaj')" id="filter-byaj" class="filter-chip px-3 py-1 rounded-full font-medium whitespace-nowrap bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200">📈 ब्याज खाते</button>
                   <button onclick="setFilter('give')" id="filter-give" class="filter-chip px-3 py-1 rounded-full font-medium whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">Dene Hain (₹)</button>
                   <button onclick="setFilter('settled')" id="filter-settled" class="filter-chip px-3 py-1 rounded-full font-medium whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">Settled (0)</button>
                 </div>
@@ -353,9 +395,32 @@
                 </div>
               </div>
 
+              <!-- Detail View Sub-Tab Switcher: Timeline vs Byaj & OD Breakdown -->
+              <div class="px-4 py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+                  <button onclick="setPartyDetailSubTab('timeline')" id="subtab-btn-timeline" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold transition-all flex items-center gap-1.5 shadow-xs">
+                    <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                    <span>लेनदेन खाता</span>
+                  </button>
+                  <button onclick="setPartyDetailSubTab('byaj')" id="subtab-btn-byaj" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-indigo-700 font-bold transition-all flex items-center gap-1.5">
+                    <i data-lucide="calculator" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>हिसाब का विवरण (ब्याज व OD)</span>
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <span id="detail-party-rate-tag" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-black">1% प्रतिमाह</span>
+                </div>
+              </div>
+
               <!-- Transaction Table / Timeline -->
               <div id="transactions-timeline" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50">
                 <!-- Rendered by JS -->
+              </div>
+
+              <!-- Inline Byaj & OD Breakdown Container (Exact Screenshot Style) -->
+              <div id="party-inline-byaj-view" class="flex-1 overflow-y-auto p-4 hidden space-y-4 bg-slate-50/50">
+                <!-- Rendered by JS matching the screenshot -->
               </div>
 
               <!-- BOTTOM STICKY ACTION BUTTONS: YOU GAVE & YOU GOT (Native Khatabook Style) -->
@@ -1013,10 +1078,35 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="paymentModeLabel">Payment Madhyam</label>
             <select id="tx-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
               <option value="Cash">Cash (Nagad)</option>
+              <option value="Bank OD">Bank OD Account</option>
               <option value="UPI / Online">UPI / Online</option>
               <option value="Cheque">Cheque</option>
               <option value="Udhaar">Credit / Udhaar</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Byaj & Bank OD Funding Source (Expense Manager Pro & Byaj Khata) -->
+        <div id="tx-byaj-section" class="p-3 bg-indigo-50/80 border border-indigo-200 rounded-2xl space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-indigo-950">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="landmark" class="w-4 h-4 text-indigo-600"></i>
+              <span>फंडिंग स्रोत:</span>
+            </span>
+            <label class="flex items-center gap-1.5 text-slate-800 cursor-pointer">
+              <input type="checkbox" id="tx-is-bank-od" checked class="w-4 h-4 rounded text-indigo-600">
+              <span class="text-xs font-bold text-indigo-900">Bank OD Limit (13%)</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">पार्टी ब्याज दर (% माह)</label>
+              <input type="number" step="0.1" id="tx-party-rate" value="1.0" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Bank OD दर (% वर्ष)</label>
+              <input type="number" step="0.1" id="tx-bank-od-rate" value="13.0" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white text-slate-800">
+            </div>
           </div>
         </div>
 
@@ -1256,6 +1346,6 @@
   <audio id="audio-success" preload="auto" src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/DCkFktFHae4u67mHE4HG+c3eq3mG46GmSN1uaxllg3E16EzuStk1k5FE94xN+ll1s8E0ptvd2hmFs9E0ZluNuimFk8E0NiuNiemFs8E0BguNedmFs8Ew=="></audio>
 
   <!-- APP LOGIC -->
-  <script src="app.js"></script>
+  <script src="app.js?v=2.6"></script>
 </body>
 </html>

@@ -612,6 +612,49 @@ function calculateOverallStats() {
   return { totalToGet, totalToPay, countGet, countGive };
 }
 
+function renderHeroArbitrageCard() {
+  let totalPartyInterestAll = 0;
+  let totalBankOdCostAll = 0;
+
+  state.parties.forEach(p => {
+    const bal = getPartyBalance(p.id);
+    if (bal > 0) {
+      const byajCalc = calculateByajAndOdDetailed(p.id);
+      totalPartyInterestAll += byajCalc.totalPartyInterest || 0;
+      totalBankOdCostAll += byajCalc.totalBankCost || 0;
+    }
+  });
+
+  const netArbitrageAll = totalPartyInterestAll - totalBankOdCostAll;
+  const isProfit = netArbitrageAll >= 0;
+
+  const partyIntEl = document.getElementById('hero-party-interest');
+  const bankCostEl = document.getElementById('hero-bank-cost');
+  const netProfitEl = document.getElementById('hero-net-profit');
+  const badgeEl = document.getElementById('hero-arbitrage-badge');
+  const profitBox = document.getElementById('hero-profit-box');
+
+  if (partyIntEl) partyIntEl.textContent = `₹${totalPartyInterestAll.toLocaleString('en-IN', { maximumFractionDigits: 1 })}`;
+  if (bankCostEl) bankCostEl.textContent = `₹${totalBankOdCostAll.toLocaleString('en-IN', { maximumFractionDigits: 1 })}`;
+  if (netProfitEl) netProfitEl.textContent = `${isProfit ? '+' : ''} ₹${netArbitrageAll.toLocaleString('en-IN', { maximumFractionDigits: 1 })}`;
+
+  if (badgeEl) {
+    if (isProfit) {
+      badgeEl.textContent = "मुनाफ़े में हैं";
+      badgeEl.className = "px-1.5 py-0.2 rounded text-[9px] font-black bg-emerald-500 text-slate-950 uppercase";
+    } else {
+      badgeEl.textContent = "नुकसान चेतावनी";
+      badgeEl.className = "px-1.5 py-0.2 rounded text-[9px] font-black bg-rose-500 text-white uppercase";
+    }
+  }
+
+  if (profitBox) {
+    profitBox.className = isProfit
+      ? "bg-emerald-950/80 rounded-lg p-1.5 border border-emerald-500/30"
+      : "bg-rose-950/80 rounded-lg p-1.5 border border-rose-500/30";
+  }
+}
+
 function renderOverviewCards() {
   const stats = calculateOverallStats();
 
@@ -631,6 +674,9 @@ function renderOverviewCards() {
   const sidePay = document.getElementById('side-to-pay');
   if (sideGet) sideGet.textContent = `₹${stats.totalToGet.toLocaleString('en-IN')}`;
   if (sidePay) sidePay.textContent = `₹${stats.totalToPay.toLocaleString('en-IN')}`;
+
+  // Update Hero Bank OD Arbitrage Card
+  renderHeroArbitrageCard();
 }
 
 function renderPartiesList() {
@@ -658,8 +704,10 @@ function renderPartiesList() {
     list = list.filter(p => p.name.toLowerCase().includes(searchQuery) || (p.phone && p.phone.includes(searchQuery)));
   }
 
-  // Filter by chips: 'all', 'get', 'give', 'settled'
+  // Filter by chips: 'all', 'get', 'byaj', 'give', 'settled'
   if (state.currentFilter === 'get') {
+    list = list.filter(p => getPartyBalance(p.id) > 0);
+  } else if (state.currentFilter === 'byaj') {
     list = list.filter(p => getPartyBalance(p.id) > 0);
   } else if (state.currentFilter === 'give') {
     list = list.filter(p => getPartyBalance(p.id) < 0);
@@ -686,6 +734,23 @@ function renderPartiesList() {
     const balance = getPartyBalance(party.id);
     const isSelected = state.currentPartyId === party.id;
     const initials = party.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() || 'P';
+
+    let byajBadgeLine = '';
+    if (balance > 0) {
+      const byajInfo = calculateByajAndOdDetailed(party.id);
+      if (byajInfo && byajInfo.totalPartyInterest > 0) {
+        byajBadgeLine = `
+          <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">
+              ब्याज: +₹${byajInfo.totalPartyInterest.toFixed(0)} (@${byajInfo.partyMonthlyRate}%)
+            </span>
+            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded ${byajInfo.netArbitrage >= 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+              ${byajInfo.netArbitrage >= 0 ? 'मुनाफ़ा' : 'घाटा'}: ${byajInfo.netArbitrage >= 0 ? '+' : ''}₹${byajInfo.netArbitrage.toFixed(0)}
+            </span>
+          </div>
+        `;
+      }
+    }
 
     let balBadge = '';
     if (balance > 0) {
@@ -720,14 +785,21 @@ function renderPartiesList() {
           <div class="truncate">
             <h4 class="font-bold text-sm text-slate-800 leading-tight truncate">${party.name}</h4>
             <p class="text-xs text-slate-400 truncate mt-0.5">${party.phone ? `+91 ${party.phone}` : 'Phone nahi hai'}</p>
+            ${byajBadgeLine}
           </div>
         </div>
-        ${balBadge}
+        <div class="flex items-center gap-2">
+          ${balBadge}
+          <button onclick="event.stopPropagation(); openPartyByajDetail('${party.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="ब्याज व OD हिसाब">
+            <i data-lucide="calculator" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
     `;
   });
 
   container.innerHTML = html;
+  lucide.createIcons();
   lucide.createIcons();
 }
 
@@ -798,8 +870,248 @@ function renderSelectedPartyView() {
     balAmount.className = "text-base font-black text-slate-500";
   }
 
-  // Render Transactions Timeline
-  renderPartyTransactions(party.id);
+  // Rate tag on detail view
+  const rateTag = document.getElementById('detail-party-rate-tag');
+  if (rateTag) {
+    rateTag.textContent = `${party.interestRate ?? 1.0}% प्रतिमाह (सैकड़ा)`;
+  }
+
+  // Render active sub-tab (timeline or inline byaj)
+  if (state.partyDetailSubTab === 'byaj') {
+    setPartyDetailSubTab('byaj');
+  } else {
+    setPartyDetailSubTab('timeline');
+  }
+}
+
+function setPartyDetailSubTab(subtab) {
+  state.partyDetailSubTab = subtab;
+  const timelineEl = document.getElementById('transactions-timeline');
+  const inlineByajEl = document.getElementById('party-inline-byaj-view');
+  const btnTimeline = document.getElementById('subtab-btn-timeline');
+  const btnByaj = document.getElementById('subtab-btn-byaj');
+
+  if (subtab === 'byaj') {
+    if (timelineEl) timelineEl.classList.add('hidden');
+    if (inlineByajEl) {
+      inlineByajEl.classList.remove('hidden');
+      renderPartyInlineByaj(state.currentPartyId);
+    }
+    if (btnByaj) {
+      btnByaj.className = "px-3 py-1.5 rounded-lg bg-indigo-900 text-white font-bold transition-all flex items-center gap-1.5 shadow-xs";
+    }
+    if (btnTimeline) {
+      btnTimeline.className = "px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-bold transition-all flex items-center gap-1.5";
+    }
+  } else {
+    if (inlineByajEl) inlineByajEl.classList.add('hidden');
+    if (timelineEl) timelineEl.classList.remove('hidden');
+    if (btnTimeline) {
+      btnTimeline.className = "px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold transition-all flex items-center gap-1.5 shadow-xs";
+    }
+    if (btnByaj) {
+      btnByaj.className = "px-3 py-1.5 rounded-lg text-slate-600 hover:text-indigo-700 font-bold transition-all flex items-center gap-1.5";
+    }
+    renderPartyTransactions(state.currentPartyId);
+  }
+}
+
+function renderPartyInlineByaj(partyId) {
+  const container = document.getElementById('party-inline-byaj-view');
+  if (!container) return;
+
+  const result = calculateByajAndOdDetailed(partyId, state.byajCalculationDate, state.byajPartyRateOverride, state.byajOdRateOverride);
+  const targetDateFmt = new Date(result.targetDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const isProfit = result.netArbitrage >= 0;
+
+  let timelineCardsHtml = '';
+  if (result.periods.length === 0) {
+    timelineCardsHtml = `
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 text-center text-slate-400 text-xs">
+        <i data-lucide="calculator" class="w-8 h-8 mx-auto text-slate-300 mb-2"></i>
+        <p class="font-bold text-slate-700">इस पार्टी के लिए अभी कोई ब्याज एंट्री नहीं है</p>
+        <p class="mt-0.5 text-slate-400">नीचे 'आपने दिए' बटन से एंट्री जोड़ें</p>
+      </div>
+    `;
+  } else {
+    result.periods.forEach(p => {
+      timelineCardsHtml += `
+        <div class="byaj-period-card">
+          <!-- Period Header (Salmon Box from Screenshot) -->
+          <div class="byaj-period-header">
+            <span>${p.startDateFormatted}</span>
+            <span>${p.txIndex}. ${p.isGave ? 'आपने दिए' : 'आपको मिले'} ₹ ${p.amount.toLocaleString('en-IN')}</span>
+          </div>
+
+          <!-- Inner White Card with Step-by-Step Breakdown (Screenshot Style) -->
+          <div class="byaj-period-inner space-y-2">
+            <div class="font-bold text-slate-800 text-sm">₹ ${p.amount.toLocaleString('en-IN')} ${p.isGave ? 'मूलधन राशि' : 'जमा / वसूली'}</div>
+            <div class="text-xs text-slate-500 font-medium">₹ ${p.periodPartyInterest.toFixed(2)} ब्याज की रकम</div>
+            <div class="text-[11px] text-slate-400 italic">Note: Additional interest is not applied on received interest.</div>
+
+            <!-- समय का हिसाब -->
+            <div class="pt-2 border-t border-slate-100">
+              <div class="font-black text-xs text-slate-700 mb-1">समय का हिसाब</div>
+              <div class="text-xs text-indigo-700 font-semibold">${p.startDateFormatted} - ${p.nextDateFormatted}</div>
+              ${p.duration.months > 0 ? `
+                <div class="text-xs text-slate-600">
+                  ${p.startDateFormatted} - ${p.nextDateFormatted} = <strong>${p.duration.months} month</strong>
+                </div>
+                <div class="text-xs text-slate-600">
+                  + ${p.duration.days} days
+                </div>
+              ` : ''}
+              <div class="text-xs font-bold text-slate-800 mt-1">
+                कुल: ${p.duration.formattedPeriod}
+              </div>
+              <div class="text-xs font-mono text-slate-700 bg-slate-50 p-1.5 rounded-lg border border-slate-200 mt-1">
+                समय = ${p.duration.months} + (${p.duration.days}/30) = <strong>${p.duration.timeInMonths.toFixed(2)} months</strong>
+              </div>
+              <div class="text-xs font-mono font-bold text-amber-900 bg-amber-50 p-2 rounded-lg border border-amber-200 mt-1">
+                मूलधन पर ब्याज = ${p.activePrincipal.toFixed(2)} × ${(result.partyMonthlyRate / 100).toFixed(4)} × ${p.duration.timeInMonths.toFixed(2)} = <strong>₹ ${p.periodPartyInterest.toFixed(2)}</strong>
+              </div>
+            </div>
+
+            <!-- Subtotals (Screenshot Style) -->
+            <div class="pt-2 border-t border-slate-100 space-y-0.5 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-500">मूलधन राशि</span>
+                <span class="font-bold text-slate-800">= ₹ ${p.activePrincipal.toFixed(2)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">कुल ब्याज</span>
+                <span class="font-bold text-emerald-700">= ₹ ${p.periodPartyInterest.toFixed(2)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">कुल रकम</span>
+                <span class="font-bold text-slate-800">= ₹ ${p.activePrincipal.toFixed(2)}</span>
+              </div>
+              <div class="flex justify-between font-black text-slate-900 pt-1 border-t border-dashed border-slate-200">
+                <span>कुल मिलाकर</span>
+                <span class="text-indigo-900">= ₹ ${(p.activePrincipal + p.periodPartyInterest).toFixed(2)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 pt-1">
+                + ₹ ${p.activePrincipal.toFixed(2)} मूलधन बैलेंस पर<br>
+                + ₹ ${p.periodPartyInterest.toFixed(2)} ब्याज की रकम पर
+              </div>
+            </div>
+
+            <!-- Bank OD Cost Comparison for this segment -->
+            <div class="pt-2 border-t border-dashed border-slate-200 flex flex-wrap items-center justify-between gap-1 text-[11px] bg-slate-50 p-2 rounded-xl">
+              <div class="text-slate-600">
+                🏦 Bank OD लागत (${result.bankYearlyOdRate}% वार्षिक): <strong class="text-rose-600">₹ ${p.periodBankCost.toFixed(2)}</strong> (${p.duration.totalDays} दिन)
+              </div>
+              <div class="font-bold ${p.periodNetMargin >= 0 ? 'text-emerald-700' : 'text-rose-600'}">
+                📊 शुद्ध लाभ: ${p.periodNetMargin >= 0 ? '+' : ''} ₹ ${p.periodNetMargin.toFixed(2)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  container.innerHTML = `
+    <!-- ब्याज का फॉर्मूला CARD (Matches Screenshot) -->
+    <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 shadow-xs space-y-3">
+      <div class="text-xs font-bold text-blue-900 flex items-center justify-between">
+        <span class="flex items-center gap-1.5">
+          <i data-lucide="calculator" class="w-4 h-4 text-blue-600"></i>
+          <span>ब्याज का फॉर्मूला</span>
+        </span>
+        <span class="text-[11px] text-slate-500">तारीख: <strong>${targetDateFmt}</strong></span>
+      </div>
+
+      <!-- Peach / Salmon Box from Screenshot -->
+      <div class="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h4 class="font-black text-sm text-amber-950">${result.party.name}</h4>
+          <div class="text-xs font-bold text-amber-900 mt-0.5">
+            ब्याज दर: <span class="font-black text-amber-800">${result.partyMonthlyRate}% per Month</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="setByajPartyRate(1.0)" class="px-2 py-0.5 rounded text-xs font-bold ${result.partyMonthlyRate === 1.0 ? 'bg-amber-900 text-white' : 'bg-white text-amber-900 border border-amber-300'}">1%</button>
+          <button onclick="setByajPartyRate(1.5)" class="px-2 py-0.5 rounded text-xs font-bold ${result.partyMonthlyRate === 1.5 ? 'bg-amber-900 text-white' : 'bg-white text-amber-900 border border-amber-300'}">1.5%</button>
+          <button onclick="setByajPartyRate(2.0)" class="px-2 py-0.5 rounded text-xs font-bold ${result.partyMonthlyRate === 2.0 ? 'bg-amber-900 text-white' : 'bg-white text-amber-900 border border-amber-300'}">2%</button>
+          <button onclick="setByajPartyRate(3.0)" class="px-2 py-0.5 rounded text-xs font-bold ${result.partyMonthlyRate === 3.0 ? 'bg-amber-900 text-white' : 'bg-white text-amber-900 border border-amber-300'}">3%</button>
+          <button onclick="promptCustomPartyRate()" class="px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-900">Custom</button>
+        </div>
+      </div>
+
+      <!-- Blue Math Formula Box (Screenshot) -->
+      <div class="bg-blue-100/70 border border-blue-200/90 rounded-xl p-2.5 text-xs text-blue-900 space-y-0.5 font-medium">
+        <div>ब्याज की रकम = मूलधन राशि × (<span class="font-bold text-blue-950">ब्याज दर / 100</span>) × समय</div>
+        <div>कुल रकम = मूलधन राशि + ब्याज की रकम</div>
+      </div>
+    </div>
+
+    <!-- ⚡ BANK OD VS PARTY COMPARISON MINI CARD -->
+    <div class="bg-gradient-to-r from-slate-900 to-indigo-950 rounded-2xl p-4 text-white shadow-md border border-indigo-800/50">
+      <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-indigo-800/40">
+        <h4 class="font-bold text-xs text-white flex items-center gap-1.5">
+          <span>⚡ Bank OD vs Party ब्याज तुलना (किधर जा रहे हैं हम?)</span>
+          <span class="px-2 py-0.2 rounded-full text-[9px] font-black ${isProfit ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'} uppercase">
+            ${isProfit ? 'मुनाफ़े में हैं' : 'नुकसान चेतावनी'}
+          </span>
+        </h4>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="bg-white/5 rounded-xl p-2">
+          <span class="text-[10px] text-slate-400 block">पार्टी से ब्याज</span>
+          <span class="font-black text-emerald-400 text-sm">₹${result.totalPartyInterest.toFixed(2)}</span>
+        </div>
+        <div class="bg-white/5 rounded-xl p-2">
+          <span class="text-[10px] text-slate-400 block">Bank 13% OD</span>
+          <span class="font-black text-rose-400 text-sm">₹${result.totalBankCost.toFixed(2)}</span>
+        </div>
+        <div class="${isProfit ? 'bg-emerald-950/80 border border-emerald-500/40' : 'bg-rose-950/80 border border-rose-500/40'} rounded-xl p-2">
+          <span class="text-[10px] ${isProfit ? 'text-emerald-300' : 'text-rose-300'} block">शुद्ध मुनाफ़ा</span>
+          <span class="font-black ${isProfit ? 'text-emerald-300' : 'text-rose-300'} text-sm">${isProfit ? '+' : ''} ₹${result.netArbitrage.toFixed(2)}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline Cards -->
+    <div class="space-y-3">
+      ${timelineCardsHtml}
+    </div>
+
+    <!-- BLUE SUMMARY CARD (Exact Screenshot Match) -->
+    <div class="bg-gradient-to-br from-indigo-950 via-blue-900 to-indigo-900 text-white rounded-2xl p-5 shadow-xl space-y-3 border border-blue-800/60">
+      <div>
+        <div class="text-xs text-blue-300 font-medium">मूलधन का हिसाब (${targetDateFmt}) = + ${result.netPrincipal.toFixed(1)}</div>
+        <div class="text-xs font-semibold text-blue-200 mt-1">कुल बाकी मूलधन</div>
+        <div class="text-2xl font-black text-white mt-0.5">+ ₹ ${result.netPrincipal.toLocaleString('en-IN')}</div>
+      </div>
+
+      <div class="pt-2 border-t border-blue-800/50">
+        <div class="text-xs text-blue-300 font-medium">ब्याज का हिसाब (${targetDateFmt})</div>
+        <div class="text-xs font-semibold text-blue-200 mt-1">बाकी ब्याज</div>
+        <div class="text-2xl font-black text-emerald-300 mt-0.5">+ ₹ ${result.totalPartyInterest.toFixed(2)}</div>
+      </div>
+
+      <div class="pt-2 border-t border-blue-800/80">
+        <div class="text-xs text-blue-300 font-medium">कुल बाकी रकम</div>
+        <div class="text-xs text-blue-200 font-bold mt-0.5">बाकी लेना</div>
+        <div class="text-3xl font-black text-white tracking-tight mt-1">₹ ${result.grandTotalDue.toFixed(2)}</div>
+      </div>
+    </div>
+
+    <!-- Quick Action Share & Print -->
+    <div class="flex items-center gap-2">
+      <button onclick="shareByajWhatsApp()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow">
+        <i data-lucide="message-circle" class="w-4 h-4"></i>
+        <span>WhatsApp पर ब्याज पर्ची भेजें</span>
+      </button>
+      <button onclick="window.print()" class="px-4 py-2.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        <span>Print</span>
+      </button>
+    </div>
+  `;
+
+  lucide.createIcons();
 }
 
 function renderPartyTransactions(partyId) {
@@ -894,6 +1206,16 @@ function openTransactionModal(type) {
   const icon = document.getElementById('tx-modal-icon');
   const submitBtn = document.getElementById('tx-submit-btn');
 
+  const partyRateInp = document.getElementById('tx-party-rate');
+  const bankOdRateInp = document.getElementById('tx-bank-od-rate');
+  const isBankOdCheck = document.getElementById('tx-is-bank-od');
+  const byajSection = document.getElementById('tx-byaj-section');
+
+  if (partyRateInp) partyRateInp.value = party.interestRate ?? 1.0;
+  if (bankOdRateInp) bankOdRateInp.value = state.settings.defaultBankOdRate ?? 13.0;
+  if (isBankOdCheck) isBankOdCheck.checked = true;
+  if (byajSection) byajSection.classList.toggle('hidden', type !== 'gave');
+
   if (type === 'gave') {
     modalTitle.textContent = state.settings.lang === 'hi' ? "Aapne Diye (You Gave)" : "You Gave (Debit)";
     iconBox.className = "w-10 h-10 rounded-2xl flex items-center justify-center text-white bg-rose-600";
@@ -929,6 +1251,15 @@ function handleTransactionSubmit(e) {
   const mode = document.getElementById('tx-mode').value;
   const notifyWhatsApp = document.getElementById('tx-notify-whatsapp').checked;
 
+  const isBankOd = document.getElementById('tx-is-bank-od') ? document.getElementById('tx-is-bank-od').checked : true;
+  const partyRate = parseFloat(document.getElementById('tx-party-rate')?.value) || 1.0;
+  const bankOdRate = parseFloat(document.getElementById('tx-bank-od-rate')?.value) || 13.0;
+
+  const currentParty = state.parties.find(p => p.id === state.currentPartyId);
+  if (currentParty && type === 'gave' && partyRate) {
+    currentParty.interestRate = partyRate;
+  }
+
   const newTx = {
     id: 't_' + Date.now(),
     partyId: state.currentPartyId,
@@ -936,7 +1267,10 @@ function handleTransactionSubmit(e) {
     amount,
     remark,
     date,
-    mode,
+    mode: isBankOd ? 'Bank OD' : mode,
+    isBankOd,
+    partyRate,
+    bankOdRate,
     createdAt: new Date().toISOString()
   };
 
